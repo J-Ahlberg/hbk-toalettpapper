@@ -3,17 +3,6 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<script>
-  // Rotlänken (utan ?spelare=) går till dashboarden. Länklistan nås via ?vy=lankar.
-  (function () {
-    var q = new URLSearchParams(location.search);
-    if (q.get('spelare') || q.get('vy') === 'lankar') return;
-    var ut = new URLSearchParams();
-    if (q.get('period')) ut.set('period', q.get('period'));
-    var s = ut.toString();
-    location.replace('dashboard.html' + (s ? '?' + s : ''));
-  })();
-</script>
 <title>HBK F14 – Toalettpapper 2026</title>
 <link rel="preconnect" href="https://script.google.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -66,6 +55,19 @@
     color: var(--mid);
     margin-top: 8px;
   }
+  .btn-dashboard {
+    display: inline-block;
+    margin-bottom: 20px;
+    padding: 12px 22px;
+    background: var(--green);
+    color: #fff;
+    font-weight: 600;
+    font-size: 0.95rem;
+    text-decoration: none;
+    border-radius: 999px;
+    box-shadow: 0 4px 14px rgba(15,42,94,.2);
+  }
+  .btn-dashboard:hover { background: var(--green2); }
   .player-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -967,6 +969,7 @@
 <!-- ══════════════════════════════════════════════════════════ -->
 <div id="view-admin" class="view">
 <div class="admin-header">
+    <a class="btn-dashboard" href="dashboard.html">📊 Till beställningsöversikten</a><br>
     <img src="hbk-logo.png" class="logo-img-admin" alt="HBK emblem" style="margin-bottom:12px;"><br>
     <h1>HBK F14 – Beställningslänkar</h1>
     <p>Klicka "Kopiera" vid din spelare och dela länken, eller öppna din flyer att dela på sociala medier</p>
