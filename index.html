@@ -3,6 +3,17 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<script>
+  // Rotlänken (utan ?spelare=) går till dashboarden. Länklistan nås via ?vy=lankar.
+  (function () {
+    var q = new URLSearchParams(location.search);
+    if (q.get('spelare') || q.get('vy') === 'lankar') return;
+    var ut = new URLSearchParams();
+    if (q.get('period')) ut.set('period', q.get('period'));
+    var s = ut.toString();
+    location.replace('dashboard.html' + (s ? '?' + s : ''));
+  })();
+</script>
 <title>HBK F14 – Toalettpapper 2026</title>
 <link rel="preconnect" href="https://script.google.com">
 <link rel="preconnect" href="https://fonts.googleapis.com">

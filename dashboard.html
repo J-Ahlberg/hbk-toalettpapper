@@ -275,6 +275,28 @@ td.zero { color: #c4cadc; }
 .delivery-header { background: var(--navy); color: #fff; padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .delivery-header h2 { font-size: 0.95rem; font-weight: 600; margin: 0; }
 .delivery-badge { background: rgba(255,255,255,0.15); color: #fff; padding: 3px 10px; border-radius: 20px; font-size: 0.78rem; font-weight: 600; }
+/* Kvar i lager – nedräkning högst upp */
+.stock-card { background: var(--card); border-radius: 16px; padding: 20px 24px 22px; box-shadow: 0 2px 8px rgba(15,42,94,.1), 0 8px 28px rgba(15,42,94,.09); border: 1px solid var(--border); border-top: 4px solid #059669; margin-bottom: 24px; display: none; }
+.stock-card.visible { display: block; }
+.stock-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+.stock-title { font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .7px; color: var(--navy); }
+.stock-upd { font-size: .72rem; color: var(--muted); }
+.stock-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 700px) { .stock-grid { grid-template-columns: 1fr; } .stock-card { padding: 16px; } }
+.stock-item { background: #f8faff; border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; text-align: center; }
+.stock-item.low  { background: #fffbeb; border-color: #fcd34d; }
+.stock-item.out  { background: #f0fdf4; border-color: #86efac; }
+.stock-item.over { background: var(--red-bg); border-color: #fca5a5; }
+.stock-name { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); }
+.stock-num { font-size: 2.6rem; font-weight: 700; color: var(--navy); line-height: 1.05; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.stock-item.low .stock-num { color: #b45309; }
+.stock-item.out .stock-num { color: #059669; font-size: 1.6rem; padding: 8px 0; }
+.stock-item.over .stock-num { color: var(--red-text); font-size: 1.6rem; padding: 8px 0; }
+.stock-unit { font-size: .85rem; font-weight: 600; color: var(--text); }
+.stock-extra { font-size: .75rem; color: var(--muted); margin-top: 2px; min-height: 1em; }
+.stock-bar-bg { background: #e5e7eb; border-radius: 99px; height: 8px; margin: 10px 0 6px; overflow: hidden; }
+.stock-bar { height: 8px; border-radius: 99px; transition: width .5s; }
+.stock-of { font-size: .72rem; color: var(--muted); }
 /* Lagersaldo */
 .inv-section { padding: 14px 16px; background: #f8faff; border-bottom: 1px solid var(--border); }
 .inv-section-title { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: var(--muted); margin-bottom: 10px; }
@@ -490,10 +512,19 @@ td.zero { color: #c4cadc; }
   <span class="period-state open" id="periodState">&#8211;</span>
 </div>
 <div class="nav-bar">
-  <a href="https://j-ahlberg.github.io/hbk-toalettpapper/">&#8592; Tillbaka till best&#228;llningsl&#228;nkar</a>
+  <a href="./?vy=lankar">&#8592; Till best&#228;llningsl&#228;nkarna</a>
 </div>
 
 <div class="main">
+
+  <!-- KVAR I LAGER (bara perioder med begränsat lager) -->
+  <div class="stock-card" id="stockCard" aria-live="polite">
+    <div class="stock-head">
+      <span class="stock-title">&#128230; Kvar i lager</span>
+      <span class="stock-upd" id="stockUpd"></span>
+    </div>
+    <div class="stock-grid" id="stockGrid"></div>
+  </div>
 
   <!-- TEAM TOTALS -->
   <div class="team-card" id="teamCard">
@@ -1948,6 +1979,57 @@ function _lagerFmt(p, antalPack) {
   return delar.length ? delar.join(' + ') : '0';
 }
 
+/* ── Nedräkning "Kvar i lager" högst upp – uppdateras varje minut ── */
+function _renderStockCard(st) {
+  const card = document.getElementById('stockCard');
+  if (!card) return;
+  if (!st || !st.begransad || !st.produkter) { card.classList.remove('visible'); return; }
+  const grid = document.getElementById('stockGrid');
+  grid.innerHTML = ['adv', 'p2', 'p3'].map(k => {
+    const p = st.produkter[k];
+    if (!p) return '';
+    const per  = p.perFrp > 1 ? p.perFrp : 1;
+    const frp  = Math.floor(p.kvar / per), losa = p.kvar % per;
+    const pctKvar = p.start > 0 ? Math.max(0, Math.min(100, Math.round(p.kvar / p.start * 100))) : 0;
+    const over = p.oversalt > 0, out = !over && p.kvar <= 0, low = !over && !out && pctKvar <= 15;
+    const cls  = over ? 'over' : out ? 'out' : low ? 'low' : '';
+    const barColor = low ? '#d97706' : '#059669';
+    let num, extra;
+    if (over)      { num = '⚠️ Översålt'; extra = _lagerFmt(p, p.oversalt) + ' för mycket'; }
+    else if (out)  { num = '✓ Slutsålt'; extra = ''; }
+    else {
+      num = `${frp}<span class="stock-unit"> frp</span>`;
+      extra = per > 1
+        ? (losa ? `+ ${losa} lösa ${esc(p.packNamn)} · ` : '') + `${p.kvar} st ${esc(p.packNamn)} totalt`
+        : '';
+    }
+    return `
+      <div class="stock-item ${cls}">
+        <div class="stock-name">${esc(p.namn)}</div>
+        <div class="stock-num">${num}</div>
+        <div class="stock-extra">${extra}</div>
+        <div class="stock-bar-bg"><div class="stock-bar" style="width:${pctKvar}%;background:${barColor}"></div></div>
+        <div class="stock-of">${_lagerFmt(p, p.salt)} sålt av ${_lagerFmt(p, p.start)}</div>
+      </div>`;
+  }).join('');
+  document.getElementById('stockUpd').textContent = st.uppdaterad ? 'Uppdaterad ' + st.uppdaterad : '';
+  card.classList.add('visible');
+}
+
+async function loadStockCountdown() {
+  try {
+    const r = await fetch(API + '?action=lager&_=' + Date.now());
+    const j = await r.json();
+    if (j && typeof j.begransad === 'boolean') {
+      _lagerState = j;
+      _renderStockCard(j);
+      // Håll även lagerdelen i leveransvyn i synk om den visas
+      const sec = document.getElementById('inventorySection');
+      if (j.begransad && sec && sec.style.display !== 'none') _renderLagerInventory(sec, j);
+    }
+  } catch (e) { /* behåll det som visas */ }
+}
+
 function _renderLagerInventory(section, st) {
   const order = ['adv', 'p2', 'p3'];
   section.style.display = '';
@@ -2666,6 +2748,8 @@ document.getElementById('playerSelect').addEventListener('change', e => {
 // Ladda spelarlista och välj eventuell spelare från URL
 (async () => {
   await loadPeriods();     // måste ske först – styr vilken period allt annat läser
+  loadStockCountdown();
+  setInterval(() => { if (!document.hidden) loadStockCountdown(); }, 60000);
   loadTeamStats();
   await loadPlayers();
   const pre = _getUrlPlayer();
