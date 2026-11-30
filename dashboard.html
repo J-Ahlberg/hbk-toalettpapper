@@ -895,15 +895,22 @@ async function _fetchPlayers() {
 }
 
 /* ── Kvar att swisha Jimmie (2026): map { "Förnamn Efternamn": belopp } ── */
-async function _getKvarSwishaMap() {
+// onFresh(map) anropas när färsk data kommit från API:t efter att
+// stale-värdet redan returnerats – så kortet kan ritas om direkt.
+async function _getKvarSwishaMap(onFresh) {
   if (window._kvarSwishaMap) return window._kvarSwishaMap;
   const stale = _getCache('kvar_swisha');
   if (stale && typeof stale === 'object') {
-    window._kvarSwishaMap = stale;
     // Trigga bakgrundsuppdatering men returnera stale direkt
     fetch(API + '?action=kvar_swisha')
       .then(r => r.json())
-      .then(fresh => { if (fresh && typeof fresh === 'object') { _setCache('kvar_swisha', fresh); window._kvarSwishaMap = fresh; } })
+      .then(fresh => {
+        if (fresh && typeof fresh === 'object' && !Array.isArray(fresh)) {
+          _setCache('kvar_swisha', fresh);
+          window._kvarSwishaMap = fresh;
+          if (onFresh) onFresh(fresh);
+        }
+      })
       .catch(() => {});
     return stale;
   }
@@ -1185,12 +1192,17 @@ function _renderOrders(orders, tableContent, listContent, statsTop, statsProduct
   const _playerName = (document.getElementById('tableTitle').textContent || '').trim();
   _paintSwishCard(undefined, _rev2026);      // placeholder tills map laddat
   (async () => {
-    const map = await _getKvarSwishaMap();
-    if (!map) { _paintSwishCard(null, _rev2026); return; }
-    const raw = map[_playerName];
-    const val = (raw === undefined || raw === null || raw === '') ? null
-              : Number(String(raw).replace(/\s|kr/gi,'').replace(',','.'));
-    _paintSwishCard(Number.isFinite(val) ? val : null, _rev2026);
+    const paintFrom = (map) => {
+      if (!map) { _paintSwishCard(null, _rev2026); return; }
+      const raw = map[_playerName];
+      const val = (raw === undefined || raw === null || raw === '') ? null
+                : Number(String(raw).replace(/\s|kr/gi,'').replace(',','.'));
+      _paintSwishCard(Number.isFinite(val) ? val : null, _rev2026);
+    };
+    // Rita om när färsk data kommer – men bara om samma spelare fortfarande visas
+    paintFrom(await _getKvarSwishaMap(fresh => {
+      if ((document.getElementById('tableTitle').textContent || '').trim() === _playerName) paintFrom(fresh);
+    }));
   })();
 
   showStats();
